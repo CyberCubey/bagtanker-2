@@ -1,0 +1,118 @@
+import { Request, Response } from "express";
+import { prisma } from "../prisma.js";
+
+class ProductController {
+  getRecords = async (req: Request, res: Response) => {
+    try {
+      const data = await prisma.product.findMany({
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          imageUrl: true,
+          price: true,
+        },
+      });
+
+      res.json(data);
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        error: "Failed to fetch products",
+      });
+    }
+  };
+
+  getRecordsByCategory = async (req: Request, res: Response) => {
+    const { slug } = req.params;
+    const categorySlug = Array.isArray(slug) ? slug[0] : slug;
+
+    if (!categorySlug) {
+      return res.status(400).json({
+        error: "Missing category slug",
+      });
+    }
+
+    try {
+      const data = await prisma.product.findMany({
+        where: {
+          categoryProducts: {
+            some: {
+              categories: {
+                slug: categorySlug,
+              },
+            },
+          },
+        },
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          imageUrl: true,
+          price: true,
+        },
+      });
+
+      res.json(data);
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        error: "Failed to fetch products",
+      });
+    }
+  };
+
+  getRecord = async (req: Request, res: Response) => {
+    const { slug } = req.params;
+    const productSlug = Array.isArray(slug) ? slug[0] : slug;
+
+    if (!productSlug) {
+      return res.status(400).json({
+        error: "Missing product slug",
+      });
+    }
+
+    try {
+      const data = await prisma.product.findFirst({
+        where: {
+          slug: productSlug,
+        },
+        include: {
+          productIngredients: {
+            include: {
+              ingredients: {
+                select: {
+                  title: true,
+                },
+              },
+              units: {
+                select: {
+                  name: true,
+                  abbreviation: true,
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!data) {
+        return res.status(404).json({
+          error: "Product not found",
+        });
+      }
+
+      res.json(data);
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        error: "Failed to fetch product",
+      });
+    }
+  };
+}
+
+export const productController = new ProductController();
